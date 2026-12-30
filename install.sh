@@ -1,6 +1,6 @@
 #!/bin/sh
 # =====================================================================
-#  Epson ESC/P-R 打印驱动 合并安装器  v1.4.0  (多架构)
+#  Epson ESC/P-R 打印驱动 合并安装器  v1.4.1  (多架构)
 #  架构: x86_64(amd64) / aarch64(arm64) / armv7l(armhf)
 #  一代 escpr 双版本（本包同时内置，按 glibc 自动选）:
 #     1.8.10 : 622 个 PPD，需 glibc >= 2.38（Debian 13 / Ubuntu 24.04+）
@@ -14,7 +14,7 @@
 # =====================================================================
 set -u
 
-VER="1.4.0"
+VER="1.4.1"
 SRC_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 PAYLOAD="$SRC_DIR/files"
 
@@ -329,6 +329,9 @@ count_copy() {  # $1=源目录 $2=目标目录 $3=型号过滤(可空)
   src=$1; dst=$2; filt=${3:-}
   [ -d "$src" ] || { say "  - 跳过 $dst（包内无此目录）"; return 0; }
   mkdir -p "$dst"
+  # 先清掉上一版留下的 PPD：1.7.8 ↔ 1.8.10 互换或加 --models 重装时，
+  # 残留的旧 PPD 会指向当前 filter 型号表里不存在的机型，导致装完打印报错。
+  rm -f "$dst"/*.ppd "$dst"/*.PPD "$dst"/*.ppd.gz "$dst"/*.PPD.gz 2>/dev/null
   n=0
   for f in "$src"/*.ppd "$src"/*.PPD "$src"/*.ppd.gz "$src"/*.PPD.gz; do
     [ -f "$f" ] || continue
