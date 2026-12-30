@@ -66,6 +66,7 @@ L14150 / L8050 / L18050 等属二代，需自备官方 deb。
   https://download.ebz.epson.net/dsc/search/01/search/?OSC=LX
   取 `epson-inkjet-printer-escpr2_<ver>_<arch>.deb`，直接用 --v2-deb 装入。
   本仓库不托管该文件的任何副本，原因见 LICENSES/Epson-escpr2-license-notice.md。
+  二代能覆盖哪些机型（291 个，仅记录兼容性事实）见 ESCPR2-MODELS.md。
 
 五、装完核对
 ------------
@@ -104,6 +105,7 @@ printer-driver-escpr 的系统，一代二进制会沿用系统的、不覆盖�
   install.sh / uninstall.sh / README.txt / LICENSE
   THIRD-PARTY-NOTICES.md              第三方组件许可清单
   SUPPORTED-MODELS.md                 一代可直接安装的 622 个机型清单（按系列分组，★=仅 1.8.10）
+  ESCPR2-MODELS.md                    二代 ESC/P-R 2 兼容的 291 个机型清单（仅机型名，不分发代码）
   LICENSE-FIX-PLAN.md                 整改记录（可删除）
   LICENSES/GPL-2.0.txt                GPL-2.0 全文
   LICENSES/Epson-escpr2-license-notice.md   二代许可说明
