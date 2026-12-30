@@ -1,4 +1,4 @@
-Epson ESC/P-R 打印驱动 合并包  v1.4.3（amd64 / arm64 / armhf 三架构）
+Epson ESC/P-R 打印驱动 合并包  v1.4.4（amd64 / arm64 / armhf 三架构）
 ====================================================================
 
 > v1.4.0 起：**一代 escpr 双版本内置**（1.8.10 / 1.7.8），按 glibc 自动选；
@@ -42,8 +42,8 @@ L14150 / L8050 / L18050 等属二代，需自备官方 deb。
 
 三、安装（三架构同一条命令）
 ----------------------------
-  tar xzf escpr-merged-multiarch-1.4.3.tar.gz
-  cd escpr-merged-multiarch-1.4.3
+  tar xzf escpr-merged-multiarch-1.4.4.tar.gz
+  cd escpr-merged-multiarch-1.4.4
   sudo ./install.sh                      # 自动选一代版本 + 只装一代（默认）
   sudo ./install.sh --v1-new              # 强制 1.8.10（glibc 不够会警告回落）
   sudo ./install.sh --v1-old              # 强制 1.7.8（老系统）
@@ -66,6 +66,16 @@ L14150 / L8050 / L18050 等属二代，需自备官方 deb。
   https://download.ebz.epson.net/dsc/search/01/search/?OSC=LX
   取 `epson-inkjet-printer-escpr2_<ver>_<arch>.deb`，直接用 --v2-deb 装入。
   本仓库不托管该文件的任何副本，原因见 LICENSES/Epson-escpr2-license-notice.md。
+
+  没有对应架构的 deb 时（arm64 官方只有 1.1.13 的 45 个机型），用官方源码包自编译：
+    sudo apt install build-essential autoconf automake libtool libcups2-dev libgnutls28-dev zlib1g-dev
+    tar xzf epson-inkjet-printer-escpr2-1.2.35-1.tar.gz && cd epson-inkjet-printer-escpr2-1.2.35
+    autoreconf -fi
+    ./configure --with-cupsfilterdir="$(cups-config --serverbin)/filter" LIBS="-lcups -lcupsimage -lz -lgnutls"
+    make -j4
+    sudo ./install.sh --v2-src "$PWD"     # 1.4.4 起支持直接指编译树
+  注意：①上游 Makefile 链接行没有 -lcups，LIBS 必须显式给；②--with-cupsfilterdir 必须指
+  真正的 ServerBin/filter，否则 wrapper 运行时去 /usr/local/lib/cups/filter 找同伴 filter → 装了打不出来。
 
 五、装完核对
 ------------
@@ -131,6 +141,9 @@ printer-driver-escpr 的系统，一代二进制会沿用系统的、不覆盖�
 5. EPSON、ESC/P-R 为 Seiko Epson Corporation 商标；本包为第三方整合打包，
    与爱普生无隶属、赞助或授权关系，非官方发行版本，不享受爱普生产品保修。
 
+版本：1.4.4（2026-12-30）--v2-src 支持直接指源码编译树（src/epson-escpr2、
+                       escprlib/.libs/libescpr2.so.1.0.0、ppd/），不必手工拼目录；
+                       真机 armbian 用源码包编译出 arm64 1.2.35 二代（278 机型）装成功
 版本：1.4.3（2026-12-30）①二代 glibc 门槛改为读二进制真实符号（grep GLIBC_ 取最大值），
                        不再按架构写死；armbian（aarch64 / glibc 2.31）实测 arm64 官方
                        1.1.13 只需 2.17 → 直接可装；②修二代 PPD 的 cupsFilter：官方 PPD

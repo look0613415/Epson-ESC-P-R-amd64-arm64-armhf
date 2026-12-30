@@ -1,4 +1,4 @@
-Epson ESC/P-R 打印驱动 合并包  v1.4.3（amd64 / arm64 / armhf 三架构）
+Epson ESC/P-R 打印驱动 合并包  v1.4.4（amd64 / arm64 / armhf 三架构）
 ====================================================================
 
 > v1.4.0 起：**一代 escpr 双版本内置**（1.8.10 / 1.7.8），按 glibc 自动选；
@@ -42,8 +42,8 @@ L14150 / L8050 / L18050 等属二代，需自备官方 deb。
 
 三、安装（三架构同一条命令）
 ----------------------------
-  tar xzf escpr-merged-multiarch-1.4.3.tar.gz
-  cd escpr-merged-multiarch-1.4.3
+  tar xzf escpr-merged-multiarch-1.4.4.tar.gz
+  cd escpr-merged-multiarch-1.4.4
   sudo ./install.sh                      # 自动选一代版本 + 只装一代（默认）
   sudo ./install.sh --v1-new              # 强制 1.8.10（glibc 不够会警告回落）
   sudo ./install.sh --v1-old              # 强制 1.7.8（老系统）
@@ -54,6 +54,8 @@ L14150 / L8050 / L18050 等属二代，需自备官方 deb。
   sudo ./install.sh --v2-deb epson-inkjet-printer-escpr2_1.2.44_amd64.deb
   # 或先手工解包再指目录
   sudo ./install.sh --v2-src /tmp/v2deb
+  # 也可以直接指源码编译树（1.4.4 起支持），见第五节
+  sudo ./install.sh --v2-src /tmp/epson-inkjet-printer-escpr2-1.2.35
 
 依赖：cups、libcups2（Debian 13 上是 libcups2t64，SONAME 相同）、coreutils、awk；
 装二代另需 dpkg/dpkg-deb。
@@ -67,6 +69,26 @@ L14150 / L8050 / L18050 等属二代，需自备官方 deb。
   取 `epson-inkjet-printer-escpr2_<ver>_<arch>.deb`，直接用 --v2-deb 装入。
   本仓库不托管该文件的任何副本，原因见 LICENSES/Epson-escpr2-license-notice.md。
   二代能覆盖哪些机型（291 个，仅记录兼容性事实）见 ESCPR2-MODELS.md。
+
+  拿不到对应架构的 deb（例如 arm64 只有 1.1.13 的 45 个机型）时，用官方**源码包**
+  `epson-inkjet-printer-escpr2-1.2.35-1.tar.gz` 在本机编译（自己用，不对外分发）：
+
+    sudo apt install build-essential autoconf automake libtool \
+                     libcups2-dev libgnutls28-dev zlib1g-dev
+    tar xzf epson-inkjet-printer-escpr2-1.2.35-1.tar.gz && cd epson-inkjet-printer-escpr2-1.2.35
+    autoreconf -fi
+    ./configure --with-cupsfilterdir="$(cups-config --serverbin)/filter" \
+                LIBS="-lcups -lcupsimage -lz -lgnutls"
+    make -j4
+    sudo ./install.sh --v2-src "$PWD"
+
+  两个必须注意的点：
+  1. 上游 `Makefile` 的链接行**没有 -lcups**，不显式给 `LIBS` 会在 wrapper 链接阶段报
+     `undefined reference to ppdFindOption / cupsGetPPD / crc32 / gnutls_hash_fast`。
+  2. `--with-cupsfilterdir` 必须指到 CUPS 真正的 ServerBin/filter：默认会写成
+     `/usr/local/lib/cups/filter`，wrapper 运行时去那里 exec 同伴 filter，就成“装了打不出来”。
+     真机实测这套在 armbian（aarch64 / glibc 2.31 / CUPS 2.3.1）上编出 278 机型的 arm64
+     二代，装完能打出真 ESC/P-R 流。
 
 五、装完核对
 ------------
@@ -133,6 +155,10 @@ printer-driver-escpr 的系统，一代二进制会沿用系统的、不覆盖�
 5. EPSON、ESC/P-R 为 Seiko Epson Corporation 商标；本包为第三方整合打包，
    与爱普生无隶属、赞助或授权关系，非官方发行版本，不享受爱普生产品保修。
 
+版本：1.4.4（2026-12-30）`--v2-src` 支持直接指**源码编译树**（`src/epson-escpr2`、
+                       `src/epson-escpr-wrapper2`、`escprlib/.libs/libescpr2.so.1.0.0`、`ppd/`），
+                       不必手工拼目录；另支持 `ppds/Epson`、`share/cups/model/...` 等常见布局。
+                       真机 armbian 用源码包编译出 arm64 1.2.35 二代（278 机型）装成功并打出流
 版本：1.4.3（2026-12-30）①二代 glibc 门槛改为**读二进制真实符号**（grep GLIBC_ 取最大值），
                        不再按架构写死 2.34；真机 armbian（aarch64 / glibc 2.31）实测 arm64
                        官方 1.1.13 只需 2.17 → 直接可装；②**修二代 PPD 的 cupsFilter**：
