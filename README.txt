@@ -1,41 +1,50 @@
-Epson ESC/P-R 打印驱动 合并包  v1.3.0（amd64 / arm64 / armhf 三架构）
+Epson ESC/P-R 打印驱动 合并包  v1.4.0（amd64 / arm64 / armhf 三架构）
 ====================================================================
 
-> v1.3.0 起：**二代 escpr2 不再随包分发**。其目标代码适用爱普生自有软件许可协议
-> （禁止第三方再分发），需自备官方 deb 用 `--v2-deb` / `--v2-src` 装入。
-> 许可详情见 `THIRD-PARTY-NOTICES.md` 与 `LICENSES/`。
+> v1.4.0 起：**一代 escpr 双版本内置**（1.8.10 / 1.7.8），按 glibc 自动选；
+> 二代 escpr2 仍**不随包分发**（爱普生 EULA 禁止第三方再分发），需自备官方 deb
+> 用 `--v2-deb` / `--v2-src` 装入。许可详情见 `THIRD-PARTY-NOTICES.md` 与 `LICENSES/`。
 
 一、这是什么
 ------------
-把爱普生两代 ESC/P-R CUPS 驱动整合成一个安装器，按 CPU 架构自动选二进制；
-一代驱动随包提供，二代驱动由用户自备官方安装包后一键装入：
+把爱普生两代 ESC/P-R CUPS 驱动整合成一个安装器，按 CPU 架构自动选二进制、
+按 glibc 自动选一代驱动版本：
 
-  一代 escpr 1.7.8   epson-escpr + epson-escpr-wrapper   libescpr.so.1
-                     L805 / L800 / L1800 / WF 等老机     568 个 PPD（随包）
+  一代 escpr 1.8.10  epson-escpr + epson-escpr-wrapper   libescpr.so.1
+                     622 个 PPD（比 1.7.8 多 54 个型号）      随包
+                     需 glibc >= 2.38 → Debian 13 / Ubuntu 24.04+
+
+  一代 escpr 1.7.8   同名二进制 + 568 个 PPD                 随包
+                     只需 glibc >= 2.17（armhf 更低）→ Debian 11/12、
+                     Armbian bookworm、Ubuntu 22.04 及更老系统兜底
 
   二代 escpr2        epson-escpr2 + epson-escpr-wrapper2
                      L14150 / L8050 / L18050 / L8160 等新机（需自备官方 deb）
 
-两代互相独立（型号表各自内嵌），不能互替。
+两代互相独立（型号表各自内嵌），不能互替；同代的两个版本也不混装——
+选中的二进制与同版 PPD 成套安装。
 
 二、架构矩阵
 -----------------------------------------------
-  架构            一代 escpr（随包，GPL-2.0+）     二代 escpr2（自备官方包）
-  ------------    -----------------------------   ---------------------------
-  amd64/x86_64    Debian 1.7.8 二进制 + 568 PPD    --v2-deb 官方 1.2.44 deb
-  armhf/armv7l    Debian 1.7.8 二进制 + 568 PPD    --v2-deb 官方 1.2.44 deb
-  arm64/aarch64   Debian 1.7.8 二进制 + 568 PPD    --v2-deb 官方 aarch64 deb
+  架构            一代 escpr（随包，GPL-2.0+）                 二代 escpr2（自备）
+  ------------    ----------------------------------------     -------------------
+  amd64/x86_64    glibc>=2.38 → 1.8.10 + 622 PPD               --v2-deb 官方 deb
+                  glibc< 2.38 → 1.7.8  + 568 PPD
+  armhf/armv7l    同上（1.7.8 可低到 glibc 2.7）               --v2-deb 官方 deb
+  arm64/aarch64   同上（1.8.10 需 2.38）                       --v2-deb 官方 deb
 
 脚本对二代做 ELF 架构校验（amd64=0x3e / arm64=0xb7 / armhf=0x28），
 错架构直接拒装；PPD 从官方 deb 自带的 ppds/Epson 目录取，与 filter 同代对齐。
 
 三、安装（三架构同一条命令）
 ----------------------------
-  tar xzf escpr-merged-multiarch-1.3.tar.gz
-  cd escpr-merged-multiarch-1.3
-  sudo ./install.sh                      # 只装一代（默认）
+  tar xzf escpr-merged-multiarch-1.4.0.tar.gz
+  cd escpr-merged-multiarch-1.4.0
+  sudo ./install.sh                      # 自动选一代版本 + 只装一代（默认）
+  sudo ./install.sh --v1-new              # 强制 1.8.10（glibc 不够会警告回落）
+  sudo ./install.sh --v1-old              # 强制 1.7.8（老系统）
   sudo ./install.sh --models "L805"       # 只装匹配型号，省空间
-  sudo ./install.sh --dry-run             # 先看清单不动系统
+  sudo ./install.sh --dry-run             # 先看清单不动系统（会打印选中的一代版本）
 
 需要二代机型时，把官方包一起装上：
   sudo ./install.sh --v2-deb epson-inkjet-printer-escpr2_1.2.44_amd64.deb
@@ -70,6 +79,9 @@ Epson ESC/P-R 打印驱动 合并包  v1.3.0（amd64 / arm64 / armhf 三架构�
   sudo ./uninstall.sh
 按 /usr/local/etc/escpr-merged.manifest 逐项删，不碰 dpkg 的文件；已装过 apt 版
 printer-driver-escpr 的系统，一代二进制会沿用系统的、不覆盖。
+注意：PPD 目录 /usr/share/cups/model/epson-inkjet-printer-escpr 两版共用同一个，
+先用 1.7.8 装、后来用 1.8.10 装，目录里会留下 1.7.8 独有的旧 PPD（同名文件被覆盖）。
+要干净切换：先 uninstall.sh 再装。
 
 七、已知限制
 ------------
@@ -77,7 +89,10 @@ printer-driver-escpr 的系统，一代二进制会沿用系统的、不覆盖�
 * 二代 1.2.44 的 amd64/armhf filter 是静态链接（仅依赖 libc/libcups/libcupsimage），
   这两个架构不需要 libescpr2，脚本会跳过库安装并说明。
 * 二代需要 glibc >= 2.34（arm64 旧版同要求），不满足时脚本自动跳过二代（一代照装）。
-* 一代 1.7.8 只要求 glibc 2.17（armhf 更低到 2.7），老 Armbian 也能跑。
+* 一代 1.8.10 由 Debian 13 构建，**硬性要求 glibc >= 2.38**。Debian 11/12、
+  Armbian bookworm(2.36)、Ubuntu 22.04(2.35) 都装不了，脚本自动回落 1.7.8。
+* Debian 的 1.8.10 官方包已把静态 PPD 改成动态生成（/usr/lib/cups/driver/escpr + python3），
+  所以本包的 1.8.10 PPD 取自上游源码包 ppd/ 目录，不是从 deb 里拿的。
 * Windows 解压 tar.gz 会丢可执行位；请用 tar xzf 在 Linux 上解，或 chmod +x *.sh。
 
 八、内容清单
@@ -87,18 +102,19 @@ printer-driver-escpr 的系统，一代二进制会沿用系统的、不覆盖�
   LICENSE-FIX-PLAN.md                 整改记录（可删除）
   LICENSES/GPL-2.0.txt                GPL-2.0 全文
   LICENSES/Epson-escpr2-license-notice.md   二代许可说明
-  files/common/ppd/escpr/             568 个一代 PPD
-  files/amd64/{filter,lib}            一代 2 个 filter + libescpr.so.1.0.0
-  files/armhf/{filter,lib}            同上
-  files/arm64/{filter,lib}            同上
+  files/common/ppd/escpr/             568 个 PPD（1.7.8）
+  files/common/ppd/escpr-1.8.10/      622 个 PPD（1.8.10）
+  files/amd64/{filter,lib}            1.7.8 二进制：2 个 filter + libescpr.so.1.0.0
+  files/amd64/v10810/{filter,lib}     1.8.10 二进制（arm64 / armhf 同结构）
   （二代二进制与 PPD 不在仓库内，按需用 --v2-deb 自备）
 
 九、许可与来源
 --------------
 1. 本仓库的安装/卸载脚本与文档：GPL-2.0，见 LICENSE。
-2. 一代驱动（escpr 1.7.8 二进制、568 个 PPD）：Seiko Epson Corporation，
-   GPL-2.0 及以上。来源 Debian printer-driver-escpr / 爱普生官方源码包。
+2. 一代驱动（escpr 1.8.10 / 1.7.8 二进制与各自 PPD）：Seiko Epson Corporation，
+   GPL-2.0 及以上。来源 Debian printer-driver-escpr 与上游源码包。
    对应源码获取：`apt-get source printer-driver-escpr`
+   或 http://deb.debian.org/debian/pool/main/e/epson-inkjet-printer-escpr/
    或 https://download.ebz.epson.net/dsc/search/01/search/?OSC=LX
 3. 二代驱动（escpr2）：本仓库**不分发**。其目标代码适用爱普生
    SEIKO EPSON CORPORATION SOFTWARE LICENSE AGREEMENT（禁止第三方再分发），
@@ -108,6 +124,7 @@ printer-driver-escpr 的系统，一代二进制会沿用系统的、不覆盖�
 5. EPSON、ESC/P-R 为 Seiko Epson Corporation 商标；本包为第三方整合打包，
    与爱普生无隶属、赞助或授权关系，非官方发行版本，不享受爱普生产品保修。
 
+版本：1.4.0（2026-12-30）一代升级 1.8.10（622 PPD）+ 保留 1.7.8 双轨、按 glibc 自动选
 版本：1.3.0（2026-12-30）二代 escpr2 移出仓库（许可合规）+ 新增 --v2-deb + 声明文件
 上一版：1.2.3（2026-12-30）修 ELF 架构比较（od 字节序），amd64/armhf 二代可用
 上一版：1.2.2（2026-12-30）修 filter 落点（必须在 ServerBin/filter）+ 实测通过

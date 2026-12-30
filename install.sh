@@ -1,8 +1,12 @@
 #!/bin/sh
 # =====================================================================
-#  Epson ESC/P-R 打印驱动 合并安装器  v1.3.0  (多架构)
+#  Epson ESC/P-R 打印驱动 合并安装器  v1.4.0  (多架构)
 #  架构: x86_64(amd64) / aarch64(arm64) / armv7l(armhf)
-#  一代 escpr 1.7.8  : L805/L800/L1800/WF 等老机   568 个 PPD (GPL-2.0+)
+#  一代 escpr 双版本（本包同时内置，按 glibc 自动选）:
+#     1.8.10 : 622 个 PPD，需 glibc >= 2.38（Debian 13 / Ubuntu 24.04+）
+#     1.7.8  : 568 个 PPD，只需 glibc >= 2.17（老 Armbian / Debian 11/12 兜底）
+#     均受 GPL-2.0+ 保护，来源 Debian / 爱普生官方源码包
+#  强制切换: --v1-new（用 1.8.10）/ --v1-old（用 1.7.8）
 #  二代 escpr2       : 本包不再内置。其目标代码适用爱普生 EULA，禁止第三方
 #                      再分发；需用户自行下载官方 deb，用 --v2-src / --v2-deb 装入。
 #  修掉的兼容坑: filter 未进 ServerBin、二代库缺 ldconfig、软链丢失、glibc 门槛、
@@ -10,7 +14,7 @@
 # =====================================================================
 set -u
 
-VER="1.3.0"
+VER="1.4.0"
 SRC_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 PAYLOAD="$SRC_DIR/files"
 
@@ -21,6 +25,8 @@ OPT_MODELS=""
 OPT_YES=0
 OPT_V2SRC=""
 OPT_V2DEB=""
+OPT_V1NEW=0
+OPT_V1OLD=0
 
 MANIFEST="/usr/local/etc/escpr-merged.manifest"
 LD_CONF="/etc/ld.so.conf.d/escpr-merged.conf"
@@ -35,6 +41,8 @@ usage() {
 用法: sudo ./install.sh [选项]
 
   --models "L805 L14150"   只安装型号名匹配的 PPD（省空间，默认全装）
+  --v1-new                 强制用一代 1.8.10（622 PPD，需 glibc >= 2.38）
+  --v1-old                 强制用一代 1.7.8 （568 PPD，glibc >= 2.17 即可）
   --skip-v2 / --v1-only    只装一代 escpr
   --v2-src DIR             二代从指定目录取（官方 deb 解包后的目录）
   --v2-deb FILE            二代直接从官方 .deb 装入（脚本自己解包到临时目录）
@@ -43,7 +51,10 @@ usage() {
   -y, --yes                不询问，直接执行
   -h, --help               显示本帮助
 
-一代驱动（escpr 1.7.8，568 个 PPD）随包提供，开箱即装。
+一代驱动本包同时内置两个版本，默认按 glibc 自动选：
+  glibc >= 2.38（Debian 13 / Ubuntu 24.04+） → escpr 1.8.10，622 个 PPD
+  glibc <  2.38（Debian 11/12、Armbian bookworm 等）→ escpr 1.7.8，568 个 PPD
+两版型号表各自内嵌，PPD 与二进制同版配对安装，不会混装。
 二代驱动（escpr2）**不再随包分发**：爱普生 EULA 禁止第三方再分发其目标代码。
 需要二代请自备官方安装包（L14150 / L8050 / L18050 等新机）：
 
@@ -63,6 +74,8 @@ EOF
 while [ $# -gt 0 ]; do
   case "$1" in
     --models)  [ $# -ge 2 ] || die "--models 缺少参数"; OPT_MODELS="${2:-}"; shift 2 ;;
+    --v1-new)  OPT_V1NEW=1; OPT_V1OLD=0; shift ;;
+    --v1-old)  OPT_V1OLD=1; OPT_V1NEW=0; shift ;;
     --skip-v2|--v1-only) OPT_SKIP_V2=1; shift ;;
     --v2-src)  [ $# -ge 2 ] || die "--v2-src 缺少参数"; OPT_V2SRC="${2:-}"; shift 2 ;;
     --v2-deb)  [ $# -ge 2 ] || die "--v2-deb 缺少参数"; OPT_V2DEB="${2:-}"; shift 2 ;;
@@ -115,6 +128,39 @@ glibc_ge() {
   }'
 }
 say "glibc $GLIBC"
+
+# ---------- 2b. 一代版本选择（1.8.10 / 1.7.8 双轨） ----------
+V1_GLIBC_NEW="2.38"
+V1_NEW=0
+if [ -d "$PLAT/v10810/filter" ] && [ -f "$PLAT/v10810/lib/libescpr.so.1.0.0" ]; then
+  if   [ "$OPT_V1OLD" = "1" ]; then
+    say "一代：按 --v1-old 强制用 1.7.8"
+  elif [ "$OPT_V1NEW" = "1" ]; then
+    if glibc_ge "$V1_GLIBC_NEW"; then
+      V1_NEW=1; say "一代：按 --v1-new 用 1.8.10"
+    elif [ "$OPT_FORCE" = "1" ]; then
+      V1_NEW=1; warn "glibc $GLIBC < $V1_GLIBC_NEW，1.8.10 可能跑不起来（--force 强行继续）"
+    else
+      warn "glibc $GLIBC < $V1_GLIBC_NEW，1.8.10 跑不起来 → 回落到 1.7.8"
+    fi
+  elif glibc_ge "$V1_GLIBC_NEW"; then
+    V1_NEW=1; say "一代：glibc $GLIBC >= $V1_GLIBC_NEW → 自动选 1.8.10"
+  else
+    say "一代：glibc $GLIBC < $V1_GLIBC_NEW → 自动选 1.7.8（兼容老系统）"
+  fi
+else
+  warn "包内没有 1.8.10 资源（files/$ARCH/v10810），只能装 1.7.8"
+fi
+SRC1="$PLAT"
+PPD1="$PAYLOAD/common/ppd/escpr"
+V1_LABEL="1.7.8"
+if [ "$V1_NEW" = "1" ]; then
+  SRC1="$PLAT/v10810"; PPD1="$PAYLOAD/common/ppd/escpr-1.8.10"; V1_LABEL="1.8.10"
+fi
+[ -d "$SRC1/filter" ] || die "缺少 $SRC1/filter（包不完整，先重新解压）"
+[ -d "$PPD1" ] || die "缺少一代 PPD 目录 $PPD1（包不完整）"
+V1_PPD_N=$(ls -1 "$PPD1" 2>/dev/null | grep -ciE '\.ppd(\.gz)?$')
+say "一代 escpr $V1_LABEL：$V1_PPD_N 个 PPD"
 
 # ---------- 3. 二代来源 ----------
 V2_FILT=""     # 含 epson-escpr2 的目录
@@ -214,8 +260,8 @@ fi
 
 # ---------- 5. 干跑 ----------
 if [ "$OPT_DRYRUN" = "1" ]; then
-  say "DRY-RUN: 架构 $ARCH / glibc $GLIBC"
-  say "  一代 filter(src) = $PLAT/filter"
+  say "DRY-RUN: 架构 $ARCH / glibc $GLIBC / 一代 $V1_LABEL"
+  say "  一代 filter(src) = $SRC1/filter"
   [ "$APT_ESCPR" = "0" ] && say "  一代 → $FILTERDIR/{epson-escpr,epson-escpr-wrapper} + /usr/lib/printer-driver-escpr/"
   [ "$OPT_SKIP_V2" = "0" ] && {
     say "  二代 filter(src) = $V2_FILT"
@@ -223,7 +269,7 @@ if [ "$OPT_DRYRUN" = "1" ]; then
     [ -n "$V2_LIB" ] && say "  二代库 → /usr/local/lib/libescpr2.so.1.0.0 + ldconfig" || say "  二代库 = 静态链接，无需安装"
     say "  二代 PPD = $V2_PPD"
   }
-  say "  一代 PPD = $PAYLOAD/common/ppd/escpr (568)"
+  say "  一代 PPD = $PPD1 ($V1_PPD_N)"
   exit 0
 fi
 
@@ -249,9 +295,9 @@ install_file() {
 
 # ---------- 7. 一代 ----------
 if [ "$APT_ESCPR" = "0" ]; then
-  install_file "$PLAT/filter/epson-escpr"         "$FILTERDIR/epson-escpr"
-  install_file "$PLAT/filter/epson-escpr-wrapper" "$FILTERDIR/epson-escpr-wrapper"
-  install_file "$PLAT/lib/libescpr.so.1.0.0"      "/usr/lib/printer-driver-escpr/libescpr.so.1.0.0"
+  install_file "$SRC1/filter/epson-escpr"         "$FILTERDIR/epson-escpr"
+  install_file "$SRC1/filter/epson-escpr-wrapper" "$FILTERDIR/epson-escpr-wrapper"
+  install_file "$SRC1/lib/libescpr.so.1.0.0"      "/usr/lib/printer-driver-escpr/libescpr.so.1.0.0"
   ln -sf libescpr.so.1.0.0 /usr/lib/printer-driver-escpr/libescpr.so.1
   record "/usr/lib/printer-driver-escpr/libescpr.so.1"
 else
@@ -300,7 +346,7 @@ count_copy() {  # $1=源目录 $2=目标目录 $3=型号过滤(可空)
 }
 
 if [ "$APT_ESCPR" = "0" ] || [ "$OPT_FORCE" = "1" ]; then
-  count_copy "$PAYLOAD/common/ppd/escpr" "$MODELDIR/epson-inkjet-printer-escpr" "$OPT_MODELS"
+  count_copy "$PPD1" "$MODELDIR/epson-inkjet-printer-escpr" "$OPT_MODELS"
 else
   say "  = 一代 PPD 沿用 apt 驱动目录（静态 PPD 与它重复，会多出一份型号条目；要装用 --force）"
 fi
@@ -328,6 +374,7 @@ fi
 
 # ---------- 11. 自检 ----------
 say "自检:"
+say "  一代版本 escpr $V1_LABEL（$V1_PPD_N 个 PPD）"
 [ -x "$FILTERDIR/epson-escpr-wrapper" ] && say "  ✓ $FILTERDIR/epson-escpr-wrapper"
 [ "$OPT_SKIP_V2" = "0" ] && { [ -x "$FILTERDIR/epson-escpr-wrapper2" ] && say "  ✓ $FILTERDIR/epson-escpr-wrapper2"; }
 if command -v lpinfo >/dev/null 2>&1; then
