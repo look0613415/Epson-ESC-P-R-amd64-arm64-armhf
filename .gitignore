@@ -1,0 +1,21 @@
+# ---------- 二代 escpr2：爱普生保留版权的目标代码，禁止随仓库再分发 ----------
+# 依 Epson《SEIKO EPSON CORPORATION SOFTWARE LICENSE AGREEMENT》第 3 条，
+# 不得 distribute/lend 给第三方，也不得放入公网可访问的共享环境。
+# 如需二代，请自行从爱普生官网下载官方 deb，用 ./install.sh --v2-src 或 --v2-deb 装入。
+files/*/filter/epson-escpr2
+files/*/filter/epson-escpr-wrapper2
+files/*/lib/libescpr2.so*
+files/common/ppd/escpr2-*/
+files/common/ppd/escpr2-1_2_44/
+files/common/ppd/escpr2-legacy/
+
+# 官方安装包本体
+*.deb
+*.rpm
+*.tar.gz
+!files/**
+
+# 系统与编辑器垃圾
+.DS_Store
+Thumbs.db
+*~
