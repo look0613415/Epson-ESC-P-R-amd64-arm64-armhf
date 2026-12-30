@@ -24,6 +24,10 @@ Epson ESC/P-R 打印驱动 合并包  v1.4.0（amd64 / arm64 / armhf 三架构�
 两代互相独立（型号表各自内嵌），不能互替；同代的两个版本也不混装——
 选中的二进制与同版 PPD 成套安装。
 
+**一代可直接安装的 622 个机型**逐个列在 `SUPPORTED-MODELS.md`（按 18 个系列分组，
+★ 标记仅 1.8.10 有的 54 个新机型）。注意 L1800 / L8188 不在任何一代型号表里，
+L14150 / L8050 / L18050 等属二代，需自备官方 deb。
+
 二、架构矩阵
 -----------------------------------------------
   架构            一代 escpr（随包，GPL-2.0+）                 二代 escpr2（自备）
@@ -99,6 +103,7 @@ printer-driver-escpr 的系统，一代二进制会沿用系统的、不覆盖�
 ------------
   install.sh / uninstall.sh / README.txt / LICENSE
   THIRD-PARTY-NOTICES.md              第三方组件许可清单
+  SUPPORTED-MODELS.md                 一代可直接安装的 622 个机型清单（按系列分组，★=仅 1.8.10）
   LICENSE-FIX-PLAN.md                 整改记录（可删除）
   LICENSES/GPL-2.0.txt                GPL-2.0 全文
   LICENSES/Epson-escpr2-license-notice.md   二代许可说明
