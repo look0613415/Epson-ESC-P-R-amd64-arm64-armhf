@@ -1,6 +1,6 @@
 #!/bin/sh
 # =====================================================================
-#  Epson ESC/P-R 打印驱动 合并安装器  v1.4.2  (多架构)
+#  Epson ESC/P-R 打印驱动 合并安装器  v1.4.3  (多架构)
 #  架构: x86_64(amd64) / aarch64(arm64) / armv7l(armhf)
 #  一代 escpr 双版本（本包同时内置，按 glibc 自动选）:
 #     1.8.10 : 622 个 PPD，需 glibc >= 2.38（Debian 13 / Ubuntu 24.04+）
@@ -14,7 +14,7 @@
 # =====================================================================
 set -u
 
-VER="1.4.2"
+VER="1.4.3"
 SRC_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 PAYLOAD="$SRC_DIR/files"
 
@@ -206,12 +206,25 @@ if [ "$OPT_SKIP_V2" = "0" ]; then
   fi
 fi
 
-if [ "$OPT_SKIP_V2" = "0" ] && ! glibc_ge "$V2_GLIBC"; then
-  if [ "$OPT_FORCE" = "1" ]; then
-    warn "glibc $GLIBC < $V2_GLIBC，二代 escpr2 会跑不起来（--force 强行继续）"
-  else
-    warn "glibc $GLIBC < $V2_GLIBC → 自动跳过二代 escpr2（一代仍可用，L805 就在一代里）"
-    OPT_SKIP_V2=1
+# 二代的 glibc 需求按二进制里真实引用的最高 GLIBC_ 版本判定，不用固定值一刀切——
+# 各官方包差别很大：arm64 1.1.13 只到 2.17（armbian bookworm/bullseye 都能跑），
+# amd64/armhf 1.2.35 需要 2.34。取不到符号时回退到按架构的 V2_GLIBC。
+bin_glibc_need() {   # $1=ELF 文件 → 最高 GLIBC_x.y（无则空）
+  grep -aoE 'GLIBC_[0-9]+(\.[0-9]+)+' "$1" 2>/dev/null \
+    | sed 's/GLIBC_//' | sort -uV | tail -1
+}
+if [ "$OPT_SKIP_V2" = "0" ]; then
+  V2_NEED=$(for f in "$V2_FILT/epson-escpr2" "$V2_FILT/epson-escpr-wrapper2" ${V2_LIB:+"$V2_LIB"}; do
+              [ -f "$f" ] && bin_glibc_need "$f"
+            done | sort -V | tail -1)
+  [ -n "$V2_NEED" ] || V2_NEED="$V2_GLIBC"
+  if ! glibc_ge "$V2_NEED"; then
+    if [ "$OPT_FORCE" = "1" ]; then
+      warn "glibc $GLIBC < 二代二进制所需 $V2_NEED，escpr2 会跑不起来（--force 强行继续）"
+    else
+      warn "glibc $GLIBC < 二代二进制所需 $V2_NEED → 自动跳过二代 escpr2（一代仍可用，L805 就在一代里）"
+      OPT_SKIP_V2=1
+    fi
   fi
 fi
 
@@ -331,6 +344,23 @@ if [ "$OPT_SKIP_V2" = "0" ]; then
   else
     say "  = 二代 filter 为静态链接，不需要 libescpr2"
   fi
+  # 官方 wrapper 把同伴 filter 的绝对目录编译进了二进制（各版本还不一样）：
+  #   1.1.x  → /opt/Epson/epson-inkjet-printer-escpr2/lib/cups/filter
+  #   1.2.35 → /opt/epson-inkjet-printer-escpr2/lib/cups/filter
+  #            或 /opt/epson-inkjet-printer-escpr2/cups/lib/filter
+  # 只把二进制放进 ServerBin/filter，wrapper 仍会去 /opt 找 → 打印报 “No such file”。
+  # 这里从它自己的字符串里读出那个目录，补一条软链指回真安装位置。
+  vd=$(grep -aoE '/[A-Za-z0-9_./-]*/filter' "$FILTERDIR/epson-escpr-wrapper2" 2>/dev/null | sort -u | head -1)
+  if [ -n "$vd" ] && [ "$vd" != "$FILTERDIR" ]; then
+    mkdir -p "$vd" 2>/dev/null && {
+      for b in epson-escpr2 epson-escpr-wrapper2; do
+        [ -f "$FILTERDIR/$b" ] || continue
+        if [ ! -e "$vd/$b" ]; then
+          ln -s "$FILTERDIR/$b" "$vd/$b" 2>/dev/null && { record "$vd/$b"; say "  + $vd/$b → $FILTERDIR/$b"; }
+        fi
+      done
+    }
+  fi
 fi
 
 # ---------- 9. PPD ----------
@@ -357,6 +387,32 @@ count_copy() {  # $1=源目录 $2=目标目录 $3=型号过滤(可空)
   say "  + $dst ($n 个 PPD)"
 }
 
+# 官方二代 PPD 的 cupsFilter 写死绝对路径，且各版本还不一样：
+#   1.1.x  /opt/Epson/epson-inkjet-printer-escpr2/lib/cups/filter/epson-escpr-wrapper2
+#   1.2.35 /opt/epson-inkjet-printer-escpr2/lib/cups/filter/epson-escpr-wrapper2
+#          /opt/epson-inkjet-printer-escpr2/cups/lib/filter/epson-escpr-wrapper2
+# 本包把 filter 装在 ServerBin/filter，直接沿用它必报
+# “文件 /opt/.../epson-escpr-wrapper2 不可用”。改成裸 filter 名，CUPS 自己去 ServerBin/filter 找。
+fix_v2_cupsfilter() {   # $1=二代 PPD 目录
+  d=$1; [ -d "$d" ] || return 0
+  n=0
+  for f in "$d"/*.ppd "$d"/*.PPD; do
+    [ -f "$f" ] || continue
+    if grep -q 'cupsFilter:.*/[^ "]*/epson-escpr-wrapper2' "$f" 2>/dev/null; then
+      sed -i 's#\(/[^ "]*\)/epson-escpr-wrapper2#epson-escpr-wrapper2#g' "$f" && n=$((n+1))
+    fi
+  done
+  for f in "$d"/*.ppd.gz "$d"/*.PPD.gz; do
+    [ -f "$f" ] || continue
+    if zcat "$f" 2>/dev/null | grep -q 'cupsFilter:.*/[^ "]*/epson-escpr-wrapper2'; then
+      zcat "$f" | sed 's#\(/[^ "]*\)/epson-escpr-wrapper2#epson-escpr-wrapper2#g' | gzip -c > "$f.new" \
+        && mv -f "$f.new" "$f" && n=$((n+1))
+    fi
+  done
+  [ "$n" -gt 0 ] && say "  ✓ $n 个二代 PPD 的 cupsFilter 改成 filter 名（官方 PPD 写死 /opt/... 路径）"
+  return 0
+}
+
 if [ "$APT_ESCPR" = "0" ] || [ "$OPT_FORCE" = "1" ]; then
   count_copy "$PPD1" "$MODELDIR/epson-inkjet-printer-escpr" "$OPT_MODELS"
 else
@@ -365,6 +421,7 @@ fi
 if [ "$OPT_SKIP_V2" = "0" ]; then
   if [ -n "$V2_PPD" ]; then
     count_copy "$V2_PPD" "$MODELDIR/epson-inkjet-printer-escpr2" "$OPT_MODELS"
+    fix_v2_cupsfilter "$MODELDIR/epson-inkjet-printer-escpr2"
   else
     warn "--v2-src 里没有 PPD，二代型号需手动把该 deb 的 ppds/Epson 目录拷到 $MODELDIR/epson-inkjet-printer-escpr2"
   fi

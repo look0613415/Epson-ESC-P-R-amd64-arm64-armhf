@@ -1,4 +1,4 @@
-Epson ESC/P-R 打印驱动 合并包  v1.4.2（amd64 / arm64 / armhf 三架构）
+Epson ESC/P-R 打印驱动 合并包  v1.4.3（amd64 / arm64 / armhf 三架构）
 ====================================================================
 
 > v1.4.0 起：**一代 escpr 双版本内置**（1.8.10 / 1.7.8），按 glibc 自动选；
@@ -42,8 +42,8 @@ L14150 / L8050 / L18050 等属二代，需自备官方 deb。
 
 三、安装（三架构同一条命令）
 ----------------------------
-  tar xzf escpr-merged-multiarch-1.4.2.tar.gz
-  cd escpr-merged-multiarch-1.4.2
+  tar xzf escpr-merged-multiarch-1.4.3.tar.gz
+  cd escpr-merged-multiarch-1.4.3
   sudo ./install.sh                      # 自动选一代版本 + 只装一代（默认）
   sudo ./install.sh --v1-new              # 强制 1.8.10（glibc 不够会警告回落）
   sudo ./install.sh --v1-old              # 强制 1.7.8（老系统）
@@ -93,7 +93,9 @@ printer-driver-escpr 的系统，一代二进制会沿用系统的、不覆盖�
 * 二代需自备官方 deb，仓库不提供副本（许可限制，见第九节）。
 * 二代 1.2.44 的 amd64/armhf filter 是静态链接（仅依赖 libc/libcups/libcupsimage），
   这两个架构不需要 libescpr2，脚本会跳过库安装并说明。
-* 二代需要 glibc >= 2.34（arm64 旧版同要求），不满足时脚本自动跳过二代（一代照装）。
+* 二代的 glibc 门槛**按二进制实际引用的最高 GLIBC_ 符号判定**（不再写死）：arm64 官方
+  1.1.13 只需 2.17（Armbian bullseye/bookworm、Ubuntu 20.04 都能跑），amd64/armhf 官方
+  1.2.35 需要 2.34。不满足时脚本提示实际所需版本并跳过二代（一代照装）。
 * 一代 1.8.10 由 Debian 13 构建，**硬性要求 glibc >= 2.38**。Debian 11/12、
   Armbian bookworm(2.36)、Ubuntu 22.04(2.35) 都装不了，脚本自动回落 1.7.8。
 * Debian 的 1.8.10 官方包已把静态 PPD 改成动态生成（/usr/lib/cups/driver/escpr + python3），
@@ -131,6 +133,11 @@ printer-driver-escpr 的系统，一代二进制会沿用系统的、不覆盖�
 5. EPSON、ESC/P-R 为 Seiko Epson Corporation 商标；本包为第三方整合打包，
    与爱普生无隶属、赞助或授权关系，非官方发行版本，不享受爱普生产品保修。
 
+版本：1.4.3（2026-12-30）①二代 glibc 门槛改为**读二进制真实符号**（grep GLIBC_ 取最大值），
+                       不再按架构写死 2.34；真机 armbian（aarch64 / glibc 2.31）实测 arm64
+                       官方 1.1.13 只需 2.17 → 直接可装；②**修二代 PPD 的 cupsFilter**：
+                       官方 PPD 写死 /opt/Epson/... 或 /opt/epson-inkjet-printer-escpr2/...
+                       绝对路径，装完打印必报"filter 不可用"；现统一改成裸 filter 名
 版本：1.4.2（2026-12-30）修 --v2-deb 对**老版/arm64 官方包**的兼容：爱普生 1.1.x 的
                        arm64 包用大写字头目录 /opt/Epson/...、PPD 在 /usr/share/cups/model/Epson/...，
                        原来只认 /opt/epson-inkjet-printer-escpr2/... 会报"没找到 epson-escpr2"；
