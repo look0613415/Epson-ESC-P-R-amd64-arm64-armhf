@@ -1,6 +1,6 @@
 #!/bin/sh
 # =====================================================================
-#  Epson ESC/P-R 打印驱动 合并安装器  v1.4.1  (多架构)
+#  Epson ESC/P-R 打印驱动 合并安装器  v1.4.2  (多架构)
 #  架构: x86_64(amd64) / aarch64(arm64) / armv7l(armhf)
 #  一代 escpr 双版本（本包同时内置，按 glibc 自动选）:
 #     1.8.10 : 622 个 PPD，需 glibc >= 2.38（Debian 13 / Ubuntu 24.04+）
@@ -14,7 +14,7 @@
 # =====================================================================
 set -u
 
-VER="1.4.1"
+VER="1.4.2"
 SRC_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 PAYLOAD="$SRC_DIR/files"
 
@@ -172,6 +172,9 @@ if [ "$OPT_SKIP_V2" = "0" ]; then
     for c in "$OPT_V2SRC"/opt/epson-inkjet-printer-escpr2/cups/lib/filter \
              "$OPT_V2SRC"/opt/epson-inkjet-printer-escpr2/lib/cups/filter \
              "$OPT_V2SRC"/opt/epson-inkjet-printer-escpr2/lib64/cups/filter \
+             "$OPT_V2SRC"/opt/Epson/epson-inkjet-printer-escpr2/cups/lib/filter \
+             "$OPT_V2SRC"/opt/Epson/epson-inkjet-printer-escpr2/lib/cups/filter \
+             "$OPT_V2SRC"/opt/Epson/epson-inkjet-printer-escpr2/lib64/cups/filter \
              "$OPT_V2SRC"/usr/lib/cups/filter "$OPT_V2SRC"/usr/local/lib/cups/filter \
              "$OPT_V2SRC"; do
       [ -f "$c/epson-escpr2" ] && { V2_FILT="$c"; break; }
@@ -179,12 +182,18 @@ if [ "$OPT_SKIP_V2" = "0" ]; then
     [ -n "$V2_FILT" ] || die "--v2-src 里没找到 epson-escpr2（应为官方 deb 解压后的目录）"
     for c in "$OPT_V2SRC"/opt/epson-inkjet-printer-escpr2/lib64/libescpr2.so.1.0.0 \
              "$OPT_V2SRC"/opt/epson-inkjet-printer-escpr2/lib/libescpr2.so.1.0.0 \
+             "$OPT_V2SRC"/opt/Epson/epson-inkjet-printer-escpr2/lib64/libescpr2.so.1.0.0 \
+             "$OPT_V2SRC"/opt/Epson/epson-inkjet-printer-escpr2/lib/libescpr2.so.1.0.0 \
              "$OPT_V2SRC"/usr/lib/libescpr2.so.1.0.0 \
              "$OPT_V2SRC"/usr/local/lib/libescpr2.so.1.0.0; do
       [ -f "$c" ] && { V2_LIB="$c"; break; }
     done
     for c in "$OPT_V2SRC"/opt/epson-inkjet-printer-escpr2/ppds/Epson \
-             "$OPT_V2SRC"/opt/epson-inkjet-printer-escpr2/share/cups/model/epson-inkjet-printer-escpr2; do
+             "$OPT_V2SRC"/opt/epson-inkjet-printer-escpr2/share/cups/model/epson-inkjet-printer-escpr2 \
+             "$OPT_V2SRC"/opt/Epson/epson-inkjet-printer-escpr2/ppds/Epson \
+             "$OPT_V2SRC"/opt/Epson/epson-inkjet-printer-escpr2/share/cups/model/epson-inkjet-printer-escpr2 \
+             "$OPT_V2SRC"/usr/share/cups/model/epson-inkjet-printer-escpr2 \
+             "$OPT_V2SRC"/usr/share/cups/model/Epson/epson-inkjet-printer-escpr2; do
       [ -d "$c" ] && { V2_PPD="$c"; break; }
     done
   else

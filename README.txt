@@ -1,7 +1,7 @@
-Epson ESC/P-R 打印驱动 合并包  v1.4.1（amd64 / arm64 / armhf 三架构）
+Epson ESC/P-R 打印驱动 合并包  v1.4.2（amd64 / arm64 / armhf 三架构）
 ====================================================================
 
-> v1.4.1 起：**一代 escpr 双版本内置**（1.8.10 / 1.7.8），按 glibc 自动选；
+> v1.4.0 起：**一代 escpr 双版本内置**（1.8.10 / 1.7.8），按 glibc 自动选；
 > 二代 escpr2 仍**不随包分发**（爱普生 EULA 禁止第三方再分发），需自备官方 deb
 > 用 `--v2-deb` / `--v2-src` 装入。许可详情见 `THIRD-PARTY-NOTICES.md` 与 `LICENSES/`。
 
@@ -42,8 +42,8 @@ L14150 / L8050 / L18050 等属二代，需自备官方 deb。
 
 三、安装（三架构同一条命令）
 ----------------------------
-  tar xzf escpr-merged-multiarch-1.4.1.tar.gz
-  cd escpr-merged-multiarch-1.4.1
+  tar xzf escpr-merged-multiarch-1.4.2.tar.gz
+  cd escpr-merged-multiarch-1.4.2
   sudo ./install.sh                      # 自动选一代版本 + 只装一代（默认）
   sudo ./install.sh --v1-new              # 强制 1.8.10（glibc 不够会警告回落）
   sudo ./install.sh --v1-old              # 强制 1.7.8（老系统）
@@ -129,6 +129,9 @@ printer-driver-escpr 的系统，一代二进制会沿用系统的、不覆盖�
 5. EPSON、ESC/P-R 为 Seiko Epson Corporation 商标；本包为第三方整合打包，
    与爱普生无隶属、赞助或授权关系，非官方发行版本，不享受爱普生产品保修。
 
+版本：1.4.2（2026-12-30）修 --v2-deb 对老版/arm64 官方包的兼容：爱普生 1.1.x 的 arm64 包
+                       用 /opt/Epson/...（大写字头）与 /usr/share/cups/model/Epson/...，
+                       原来只认小写布局会报"没找到 epson-escpr2"；现两种布局都认
 版本：1.4.1（2026-12-30）包内补入 SUPPORTED-MODELS.md / ESCPR2-MODELS.md 两份机型清单；
                        修重装时旧 PPD 残留（1.7.8 ↔ 1.8.10 互换、--models 重装后不再留错配型号条目）
 版本：1.4.0（2026-12-30）一代升级 1.8.10（622 PPD）+ 保留 1.7.8 双轨、按 glibc 自动选
